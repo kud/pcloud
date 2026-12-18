@@ -2,6 +2,8 @@ import {
   PCloudAuthResponse,
   PCloudDiffOptions,
   PCloudDiffResponse,
+  PCloudDownloadFileResponse,
+  PCloudFileMetadata,
   PCloudLoginOptions,
   PCloudLoginResponse,
   PCloudLoginResult,
@@ -47,6 +49,22 @@ const safeSummary = (
       SECRET_FIELDS.has(key) ? `<present: ${typeof value}>` : value,
     ]),
   )
+
+// pCloud would accept any string and report a vague failure later; a local
+// check names the actual problem and spends no API call on it. Only http and
+// https: a file: or ftp: URL is never something pCloud can fetch.
+const parseRemoteUrl = (raw: string): URL => {
+  let url: URL
+  try {
+    url = new URL(raw.trim())
+  } catch {
+    throw new Error(`Not a URL: ${raw}`)
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new Error(`Only http and https URLs can be fetched: ${raw}`)
+  }
+  return url
+}
 
 export class PCloudAPI {
   private auth?: string
@@ -372,6 +390,37 @@ export class PCloudAPI {
         `pCloud API returned non-JSON (HTTP ${response.status}) for uploadfile: ${redactSecrets(text).slice(0, 200)}`,
       )
     }
+  }
+
+  // pCloud fetches the URL itself, server-side, so nothing passes through this
+  // machine; the call answers once the file has landed. POST, not request():
+  // the credential then travels in the body, where access logs and proxies do
+  // not record it. nopartial matches pCloud's own SDK — a fetch that fails
+  // midway leaves nothing behind rather than a truncated file.
+  async uploadFromUrl(
+    url: string,
+    folderid: number,
+  ): Promise<PCloudFileMetadata> {
+    const target = parseRemoteUrl(url)
+    const response = await this.post<PCloudDownloadFileResponse>(
+      "downloadfile",
+      {
+        ...this.getAuthParams(),
+        url: target.toString(),
+        folderid,
+        nopartial: 1,
+      },
+    )
+    if (response.result !== 0) {
+      throw new Error(
+        response.error ?? `could not fetch the URL (${response.result})`,
+      )
+    }
+    const file = Array.isArray(response.metadata)
+      ? response.metadata[0]
+      : response.metadata
+    if (!file) throw new Error("pCloud returned no metadata for the file")
+    return file
   }
 
   async checksumFile(fileid: number): Promise<PCloudChecksumResponse> {

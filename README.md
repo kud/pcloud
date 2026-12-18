@@ -109,6 +109,7 @@ All methods return a typed promise. `result: 0` indicates success; a non-zero `r
 | `getDownloadUrl(fileid)`                                   | A ready `https://` download URL                |
 | `downloadFile(fileid)`                                     | Fetch a file into an `ArrayBuffer`             |
 | `uploadFile(folderid, filename, contents, { noPartial? })` | Multipart upload; `nopartial` is on by default |
+| `uploadFromUrl(url, folderid)`                             | pCloud fetches an http(s) URL server-side      |
 | `getZipLink(fileids[], folderids?, filename?)`             | Get a download link for a zip archive          |
 
 ### Revisions
@@ -238,6 +239,7 @@ All types are exported from the package root.
 | Type                     | Description                                                 |
 | ------------------------ | ----------------------------------------------------------- |
 | `PCloudFile`             | File metadata: `fileid`, `name`, `path`, `size`, `modified` |
+| `PCloudFileMetadata`     | A landed file, as `uploadFromUrl()` returns it              |
 | `PCloudFolderItem`       | Item within a folder listing — file or subfolder            |
 | `PCloudFolderMetadata`   | Folder metadata including its `contents` array              |
 | `PCloudFolderResponse`   | Response wrapper for folder operations                      |

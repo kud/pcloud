@@ -262,6 +262,21 @@ export const createMockAPI = (): PCloudAPI => {
       code: "XZdemo01",
     }),
 
+    // The one write that answers with data rather than a bare result, so it
+    // needs a file to describe rather than `ok`.
+    uploadFromUrl: async (url: string, folderid: number) => ({
+      fileid: 260,
+      name:
+        decodeURIComponent(new URL(url).pathname.split("/").pop() || "") ||
+        "download",
+      isfolder: false,
+      parentfolderid: folderid,
+      size: 524_288,
+      contenttype: "application/octet-stream",
+      created: rfc("2026-08-01T09:00:00Z"),
+      modified: rfc("2026-08-01T09:00:00Z"),
+    }),
+
     // Writes succeed without doing anything, so a demo can be driven end to end.
     uploadFile: ok,
     deleteFile: ok,

@@ -15,6 +15,30 @@ export interface PCloudFile {
   modified?: string
 }
 
+// One file as pCloud describes it in a write's response: what uploadfile and
+// downloadfile hand back for each file that landed.
+export interface PCloudFileMetadata {
+  fileid: number
+  name: string
+  isfolder: false
+  parentfolderid?: number
+  path?: string
+  size?: number
+  contenttype?: string
+  hash?: number
+  created?: string
+  modified?: string
+}
+
+// downloadfile answers with an array — one entry per URL fetched — though a
+// single object is tolerated, since a lone file is the only case this client
+// asks for.
+export interface PCloudDownloadFileResponse {
+  result: number
+  error?: string
+  metadata?: PCloudFileMetadata | PCloudFileMetadata[]
+}
+
 export interface PCloudTrashItem extends PCloudFile {
   deletetime: number
 }

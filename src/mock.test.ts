@@ -82,6 +82,20 @@ describe("the fixtures leak nothing real", () => {
   })
 })
 
+describe("createMockAPI uploadFromUrl", () => {
+  // The real method returns the landed file, not a bare result — a mock
+  // answering { result: 0 } would make a demo print an undefined name.
+  it("answers with a file named after the URL, in the folder asked for", async () => {
+    const file = await createMockAPI().uploadFromUrl(
+      "https://example.com/dir/My%20Report.pdf",
+      103,
+    )
+    expect(file.name).toBe("My Report.pdf")
+    expect(file.parentfolderid).toBe(103)
+    expect(file.isfolder).toBe(false)
+  })
+})
+
 describe("providers for the browser's local tabs", () => {
   // One unhealthy pair, so a screenshot shows what a problem looks like rather
   // than only the happy path.

@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.3.0] - 2026-12-18
+
+### Added
+
+- **`uploadFromUrl(url, folderid)`** — pCloud fetches the file itself, so
+  nothing passes through the calling machine. It wraps pCloud's `downloadfile`
+  method and returns the landed file as a `PCloudFileMetadata`.
+  - The credential travels in a POST body, never the query string.
+  - `nopartial` is always sent, as pCloud's own SDK does: a fetch that fails
+    midway leaves nothing behind rather than a truncated file.
+  - Anything other than an `http:` or `https:` URL is refused locally, before
+    any request is made.
+  - A pCloud error is thrown with pCloud's own message, the way
+    `getDownloadUrl()` reports one.
+  - `createMockAPI()` answers it with an invented file named after the URL.
+
+[1.3.0]: https://github.com/kud/pcloud/compare/v1.2.1...v1.3.0
+
 ## [1.1.0] - 2026-08-01
 
 ### Added
