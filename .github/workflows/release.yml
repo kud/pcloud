@@ -1,13 +1,25 @@
 name: Release
 
+# A commit on main whose package.json version has no v<version> tag yet is a
+# release: this run publishes it, then creates the annotated tag. A tag pushed
+# with GITHUB_TOKEN triggers no other workflow, so both happen here. A tag
+# pushed by hand (git lzv) still publishes through the tag trigger; the main
+# run then finds the tag and does nothing, and a publish is skipped whenever
+# npm already has the version, so a re-run never fails on a duplicate.
+
 on:
   push:
+    branches: [main]
     tags:
       - "v*.*.*"
 
 permissions:
-  contents: read
+  contents: write
   id-token: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -15,14 +27,68 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
+      # Runs on the runner's own Node, before setup-node writes an npm auth line,
+      # so the npm lookup is a plain anonymous read.
+      - name: Decide
+        id: plan
+        run: |
+          name=$(node -p "require('./package.json').name")
+          version=$(node -p "require('./package.json').version")
+          tag="v${version}"
+
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            if [[ "$GITHUB_REF_NAME" != "$tag" ]]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
+              exit 1
+            fi
+            create_tag=false
+          elif git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null; then
+            echo "$tag already exists: nothing to release."
+            exit 0
+          else
+            create_tag=true
+          fi
+
+          published=$(npm view "${name}@${version}" version 2>/dev/null || true)
+          if [[ "$published" == "$version" ]]; then
+            echo "${name}@${version} is already on npm: skipping publish."
+            publish=false
+          else
+            publish=true
+          fi
+
+          {
+            echo "version=${version}"
+            echo "tag=${tag}"
+            echo "create_tag=${create_tag}"
+            echo "publish=${publish}"
+          } >> "$GITHUB_OUTPUT"
+
+      - if: steps.plan.outputs.publish == 'true'
+        uses: actions/setup-node@v7
         with:
           node-version: "24"
           registry-url: https://registry.npmjs.org
 
-      - run: npm install -g npm@latest
+      - if: steps.plan.outputs.publish == 'true'
+        run: npm install -g npm@latest
 
-      - run: npm ci
-      - run: npm run build
+      - if: steps.plan.outputs.publish == 'true'
+        run: npm ci
 
-      - run: npm publish --access public --provenance
+      - if: steps.plan.outputs.publish == 'true'
+        run: npm run build
+
+      - if: steps.plan.outputs.publish == 'true'
+        run: npm publish --access public --provenance
+
+      - name: Tag
+        if: steps.plan.outputs.create_tag == 'true'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          TAG: ${{ steps.plan.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "$VERSION" "$GITHUB_SHA"
+          git push origin "refs/tags/${TAG}"
